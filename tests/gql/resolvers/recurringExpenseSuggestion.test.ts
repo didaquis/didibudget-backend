@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeEach, vi } from 'vitest';
-import { Mutation } from '#/gql/resolvers/recurringExpenseSuggestion.js';
+import { Mutation, Query } from '#/gql/resolvers/recurringExpenseSuggestion.js';
 import { createMockContext } from '../../mocks/createMockContext.js';
 import * as models from '#/data/models/index.js';
 import { UserInputError } from '#/gql/errors.js';
@@ -29,8 +29,11 @@ vi.mock('#/data/models/index.js', () => ({
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 
+const mockSort = vi.fn().mockReturnThis();
+
 const mockFindResult = (suggestions: unknown[]) => {
 	asMock(models.RecurringExpenseSuggestion.find).mockReturnValueOnce({
+		sort: mockSort,
 		populate: vi.fn().mockReturnThis(),
 		lean: vi.fn().mockResolvedValueOnce(suggestions)
 	});
@@ -55,6 +58,17 @@ const validArgs = {
 describe('recurringExpenseSuggestion resolvers', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+	});
+
+	describe('Query.getRecurringExpenseSuggestions', () => {
+		test('Should sort the suggestions by their days so a row keeps its place after an update', async () => {
+			const context = createMockContext();
+			mockFindResult([mockPopulatedSuggestion]);
+
+			await Query.getRecurringExpenseSuggestions({}, {}, context);
+
+			expect(mockSort).toHaveBeenCalledWith({ startDay: 1, endDay: 1, _id: 1 });
+		});
 	});
 
 	describe('Mutation.registerRecurringExpenseSuggestion', () => {
