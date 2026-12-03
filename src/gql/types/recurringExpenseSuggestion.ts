@@ -34,6 +34,12 @@ const recurringExpenseSuggestion: string = `
 	type Mutation {
 		""" It allows register a recurring expense suggestion """
 		registerRecurringExpenseSuggestion(isActive: Boolean!, startDay: Int!, endDay: Int!, suggestedExpense: SuggestedExpenseInput!): RecurringExpenseSuggestion
+
+		""" It replaces every field of a recurring expense suggestion. Returns null when the suggestion does not exist """
+		updateRecurringExpenseSuggestion(uuid: String!, isActive: Boolean!, startDay: Int!, endDay: Int!, suggestedExpense: SuggestedExpenseInput!): RecurringExpenseSuggestion
+
+		""" It deletes a recurring expense suggestion. Returns null when the suggestion does not exist """
+		deleteRecurringExpenseSuggestion(uuid: String!): RecurringExpenseSuggestion
 	}
 `;
 

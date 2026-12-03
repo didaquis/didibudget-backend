@@ -19,18 +19,26 @@ const mockPopulatedSuggestion = {
 vi.mock('#/data/models/index.js', () => ({
 	RecurringExpenseSuggestion: {
 		create: vi.fn(),
-		findById: vi.fn()
+		find: vi.fn(),
+		findOneAndUpdate: vi.fn(),
+		deleteOne: vi.fn()
 	},
 	ExpenseCategory: {},
 	ExpenseSubcategory: {}
 }));
 
-const mockSuccessfulSave = () => {
-	(models.RecurringExpenseSuggestion.create as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ _id: 'suggestion-id-1' });
-	(models.RecurringExpenseSuggestion.findById as unknown as ReturnType<typeof vi.fn>).mockReturnValueOnce({
+const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
+
+const mockFindResult = (suggestions: unknown[]) => {
+	asMock(models.RecurringExpenseSuggestion.find).mockReturnValueOnce({
 		populate: vi.fn().mockReturnThis(),
-		lean: vi.fn().mockResolvedValueOnce(mockPopulatedSuggestion)
+		lean: vi.fn().mockResolvedValueOnce(suggestions)
 	});
+};
+
+const mockSuccessfulSave = () => {
+	asMock(models.RecurringExpenseSuggestion.create).mockResolvedValueOnce({ _id: 'suggestion-id-1' });
+	mockFindResult([mockPopulatedSuggestion]);
 };
 
 const validArgs = {
@@ -105,6 +113,107 @@ describe('recurringExpenseSuggestion resolvers', () => {
 			}, context)).rejects.toThrow(UserInputError);
 
 			expect(models.RecurringExpenseSuggestion.create).not.toHaveBeenCalled();
+		});
+
+		test('Should validate that both days are within the month', async () => {
+			const context = createMockContext();
+			mockSuccessfulSave();
+
+			await Mutation.registerRecurringExpenseSuggestion({}, validArgs, context);
+
+			expect(context.di.parameterValidations.isIntegerBetween).toHaveBeenCalledWith(1, 1, 31);
+			expect(context.di.parameterValidations.isIntegerBetween).toHaveBeenCalledWith(5, 1, 31);
+		});
+	});
+
+	describe('Mutation.updateRecurringExpenseSuggestion', () => {
+		const updateArgs = { uuid: 'suggestion-uuid-1', ...validArgs, isActive: false, startDay: 28, endDay: 3 };
+
+		test('Should replace the fields of the suggestion owned by the user', async () => {
+			const context = createMockContext();
+			asMock(models.RecurringExpenseSuggestion.findOneAndUpdate).mockResolvedValueOnce({ _id: 'suggestion-id-1' });
+			mockFindResult([mockPopulatedSuggestion]);
+
+			await Mutation.updateRecurringExpenseSuggestion({}, updateArgs, context);
+
+			expect(models.RecurringExpenseSuggestion.findOneAndUpdate).toHaveBeenCalledWith(
+				{ uuid: 'suggestion-uuid-1', user_id: 'user-id-1' },
+				{
+					$set: {
+						isActive: false,
+						startDay: 28,
+						endDay: 3,
+						suggestedExpense: { category: 'category-id-1', subcategory: 'subcategory-id-1', quantity: 50 }
+					}
+				},
+				{ new: true, runValidators: true }
+			);
+		});
+
+		test('Should drop the previous subcategory when none is sent', async () => {
+			const context = createMockContext();
+			asMock(models.RecurringExpenseSuggestion.findOneAndUpdate).mockResolvedValueOnce({ _id: 'suggestion-id-1' });
+			mockFindResult([mockPopulatedSuggestion]);
+
+			await Mutation.updateRecurringExpenseSuggestion({}, {
+				...updateArgs,
+				suggestedExpense: { category: 'category-id-1', subcategory: null, quantity: 50 }
+			}, context);
+
+			const [, update] = asMock(models.RecurringExpenseSuggestion.findOneAndUpdate).mock.calls[0];
+			expect(update.$set.suggestedExpense.subcategory).toBeUndefined();
+		});
+
+		test('Should return the updated suggestion', async () => {
+			const context = createMockContext();
+			asMock(models.RecurringExpenseSuggestion.findOneAndUpdate).mockResolvedValueOnce({ _id: 'suggestion-id-1' });
+			mockFindResult([mockPopulatedSuggestion]);
+
+			const result = await Mutation.updateRecurringExpenseSuggestion({}, updateArgs, context);
+
+			expect(result?.uuid).toBe('suggestion-uuid-1');
+		});
+
+		test('Should return null when the suggestion does not exist', async () => {
+			const context = createMockContext();
+			asMock(models.RecurringExpenseSuggestion.findOneAndUpdate).mockResolvedValueOnce(null);
+
+			const result = await Mutation.updateRecurringExpenseSuggestion({}, updateArgs, context);
+
+			expect(result).toBeNull();
+		});
+
+		test('Should not update the suggestion when a day is out of range', async () => {
+			const context = createMockContext();
+			asMock(context.di.parameterValidations.isIntegerBetween).mockImplementation(() => {
+				throw new UserInputError('The value provided should be an integer between 1 and 31');
+			});
+
+			await expect(Mutation.updateRecurringExpenseSuggestion({}, { ...updateArgs, startDay: 32 }, context)).rejects.toThrow(UserInputError);
+
+			expect(models.RecurringExpenseSuggestion.findOneAndUpdate).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('Mutation.deleteRecurringExpenseSuggestion', () => {
+		test('Should delete the suggestion owned by the user and return it', async () => {
+			const context = createMockContext();
+			mockFindResult([mockPopulatedSuggestion]);
+
+			const result = await Mutation.deleteRecurringExpenseSuggestion({}, { uuid: 'suggestion-uuid-1' }, context);
+
+			expect(models.RecurringExpenseSuggestion.deleteOne).toHaveBeenCalledWith({ uuid: 'suggestion-uuid-1', user_id: 'user-id-1' });
+			expect(result?.uuid).toBe('suggestion-uuid-1');
+		});
+
+		test('Should return null and delete nothing when the suggestion does not exist', async () => {
+			const context = createMockContext();
+			mockFindResult([]);
+
+			const result = await Mutation.deleteRecurringExpenseSuggestion({}, { uuid: 'missing' }, context);
+
+			expect(result).toBeNull();
+			expect(models.RecurringExpenseSuggestion.deleteOne).not.toHaveBeenCalled();
 		});
 	});
 });
