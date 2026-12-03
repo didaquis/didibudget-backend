@@ -30,10 +30,16 @@ const FIRST_DAY_OF_MONTH = 1;
 const LAST_DAY_OF_MONTH = 31;
 
 /**
+ * Without a sort, MongoDB may return an updated document in a different place
+ */
+const SUGGESTIONS_ORDER = { startDay: 1, endDay: 1, _id: 1 } as const;
+
+/**
  * Find recurring expense suggestions with their category and subcategory populated, as DTOs
  */
 const findSuggestions = async (context: Context, filter: FilterQuery<IRecurringExpenseSuggestion>): Promise<RecurringExpenseSuggestionDTO[]> => {
 	const suggestions = await context.di.model.RecurringExpenseSuggestion.find(filter)
+		.sort(SUGGESTIONS_ORDER)
 		.populate<{ suggestedExpense: SuggestedExpensePopulated }>({ path: 'suggestedExpense.category', select: 'name emojis', model: context.di.model.ExpenseCategory })
 		.populate<{ suggestedExpense: SuggestedExpensePopulated }>({ path: 'suggestedExpense.subcategory', select: 'name emojis', model: context.di.model.ExpenseSubcategory })
 		.lean();
