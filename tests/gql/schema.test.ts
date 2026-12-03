@@ -122,4 +122,26 @@ describe('GraphQL schema', () => {
 			uuid: 'String!'
 		});
 	});
+
+	test('Should declare every argument of updateRecurringExpenseSuggestion with its type', () => {
+		const field = schema.getMutationType()?.getFields().updateRecurringExpenseSuggestion;
+		const args = Object.fromEntries((field?.args ?? []).map((arg) => [arg.name, String(arg.type)]));
+
+		expect(String(field?.type)).toBe('RecurringExpenseSuggestion');
+		expect(args).toStrictEqual({
+			uuid: 'String!',
+			isActive: 'Boolean!',
+			startDay: 'Int!',
+			endDay: 'Int!',
+			suggestedExpense: 'SuggestedExpenseInput!'
+		});
+	});
+
+	test('Should declare deleteRecurringExpenseSuggestion with a required uuid', () => {
+		const field = schema.getMutationType()?.getFields().deleteRecurringExpenseSuggestion;
+		const args = Object.fromEntries((field?.args ?? []).map((arg) => [arg.name, String(arg.type)]));
+
+		expect(String(field?.type)).toBe('RecurringExpenseSuggestion');
+		expect(args).toStrictEqual({ uuid: 'String!' });
+	});
 });
