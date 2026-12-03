@@ -29,9 +29,6 @@ interface DeleteRecurringExpenseSuggestionArgs {
 const FIRST_DAY_OF_MONTH = 1;
 const LAST_DAY_OF_MONTH = 31;
 
-/**
- * Without a sort, MongoDB may return an updated document in a different place
- */
 const SUGGESTIONS_ORDER = { startDay: 1, endDay: 1, _id: 1 } as const;
 
 /**
