@@ -1,6 +1,7 @@
-import { SortValues } from 'mongoose';
 import { Context } from '../auth/setContext.js';
 import type { IUser } from '#/data/models/index.js';
+
+const USERS_ORDER = { isAdmin: -1, isActive: -1, lastLogin: -1, _id: 1 } as const;
 
 /**
  * All resolvers related to users
@@ -14,8 +15,7 @@ export const Query = {
 
 		context.di.authValidation.ensureThatUserIsAdministrator(context);
 
-		const sortCriteria: Record<string, SortValues> = { isAdmin: 'desc', registrationDate: 'asc' };
-		return context.di.model.Users.find().sort(sortCriteria).lean();
+		return context.di.model.Users.find().sort(USERS_ORDER).lean();
 	}
 };
 
